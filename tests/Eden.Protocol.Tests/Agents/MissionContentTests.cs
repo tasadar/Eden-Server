@@ -194,6 +194,28 @@ public sealed partial class MissionContentTests
         Assert.Empty(missions.Sites(offer.SystemId));
     }
 
+    [Theory]
+    [InlineData(11665, 17576)]
+    [InlineData(17576, 11665)]
+    public void ThreatFromAfarRequiresBothTheFighterAndTheBattery(int firstTarget, int secondTarget)
+    {
+        const int amarrThreatFromAfar = 2232;
+        using var f = Create(amarrThreatFromAfar, 1, MissionRules.SecurityDivision, live: true);
+        var offer = f.Accept(f.Request());
+        Assert.Equal(amarrThreatFromAfar, offer.MissionId);
+        var site = Assert.Single(f.Missions.Sites(offer.SystemId));
+        Assert.Empty(site.Gates);
+        f.Missions.Arrive(offer.SystemId, site.Position);
+        var targets = GatedMissionWave(f, offer.Id, 0).ToDictionary(member => member.TypeId);
+        Assert.Equal(2, targets.Count);
+        f.Kill(targets[firstTarget].Id);
+        Assert.False(Current(f).ObjectiveComplete);
+        f.Kill(targets[secondTarget].Id);
+        Assert.True(Current(f).ObjectiveComplete);
+        var turnIn = f.Missions.Act(MissionFixture.PilotId, MissionFixture.AgentId, MissionAction.Complete, offer.Id);
+        Assert.Equal(MissionState.Completed, turnIn.Offer!.State);
+    }
+
     private static MissionFixture Create(
         int id,
         int level,
